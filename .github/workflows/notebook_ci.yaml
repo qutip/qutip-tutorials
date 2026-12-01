@@ -109,6 +109,18 @@ jobs:
         find . -name '*.ipynb' -exec pytest --nbmake --overwrite --nbmake-timeout=900 {} +
         rm template.ipynb
 
+    - name: List notebook warnings
+      run: |
+        cd notebooks
+        found=$(grep -rHoE --include='*.ipynb' ':[0-9]+: [A-Za-z]+Warning: [^"\\]*' . \
+          | sed -E 's|^\./||; s|::[0-9]+: |: |' | sort || true)
+        if [[ -n "$found" ]]; then
+          echo "$found"
+          count=$(echo "$found" | cut -d: -f1 | sort -u | wc -l)
+          echo "::warning title=Notebook warnings (${{ matrix.label }})::$count notebooks print warnings, see the job summary for the list."
+          { echo "### Notebook warnings (${{ matrix.label }})"; echo '```'; echo "$found"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        fi
+
     - name: Copy cuQuantum notebook
       # Without GPU, this notebook can't be ran.
       # Copy the already executed notebook after the tests.
