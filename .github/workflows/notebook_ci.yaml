@@ -113,7 +113,7 @@ jobs:
       run: |
         cd notebooks
         found=$(grep -rHoE --include='*.ipynb' ':[0-9]+: [A-Za-z]+Warning: [^"\\]*' . \
-          | sed -E 's|^\./||; s|::[0-9]+: |: |' | sort || true)
+          | sed -E 's|^\./||; s|::[0-9]+: |: |' | sort -u || true)
         if [[ -n "$found" ]]; then
           echo "$found"
           count=$(echo "$found" | cut -d: -f1 | sort -u | wc -l)
