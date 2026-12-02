@@ -112,11 +112,25 @@ jobs:
     - name: List notebook warnings
       run: |
         cd notebooks
-        found=$(grep -rHoE --include='*.ipynb' ':[0-9]+: [A-Za-z]+Warning: [^"\\]*' . \
-          | sed -E 's|^\./||; s|::[0-9]+: |: |' | sort -u || true)
-        if [[ -n "$found" ]]; then
+        raw=$(grep -rHoE --include='*.ipynb' '[^"\\]*:[0-9]+: [A-Za-z]+Warning: ' . || true)
+        if [[ -n "$raw" ]]; then
+          found=$(echo "$raw" | awk '
+            {
+              nb = $0; sub(/\.ipynb:.*/, ".ipynb", nb); sub(/^\.\//, "", nb)
+              type = $0; sub(/: $/, "", type); sub(/.*: /, "", type)
+              pkg = "other"
+              if (match($0, /(site|dist)-packages\/[^\/:]+/)) {
+                pkg = substr($0, RSTART, RLENGTH); sub(/.*\//, "", pkg); sub(/\.py$/, "", pkg)
+              } else if ($0 ~ /ipykernel_/) {
+                pkg = "notebook code"
+              }
+              n[type "\t" nb "\t" pkg]++
+            }
+            END { for (k in n) print k "\t" n[k] }' | sort | awk -F'\t' '
+            $1 != last { if (NR > 1) print ""; print $1 ":"; last = $1 }
+            { print $2 " : " $3 " : " $4 }')
           echo "$found"
-          count=$(echo "$found" | cut -d: -f1 | sort -u | wc -l)
+          count=$(echo "$raw" | cut -d: -f1 | sort -u | wc -l)
           echo "::warning title=Notebook warnings (${{ matrix.label }})::$count notebooks print warnings, see the job summary for the list."
           { echo "### Notebook warnings (${{ matrix.label }})"; echo '```'; echo "$found"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
         fi
