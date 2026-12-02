@@ -109,6 +109,35 @@ jobs:
         find . -name '*.ipynb' -exec pytest --nbmake --overwrite --nbmake-timeout=900 {} +
         rm template.ipynb
 
+    - name: List notebook warnings
+      run: |
+        cd notebooks
+        raw=$(grep -rHoE --include='*.ipynb' '[^"\\]*:[0-9]+: [A-Za-z]+Warning: ' . || true)
+        if [[ -n "$raw" ]]; then
+          found=$(echo "$raw" | awk '
+            {
+              nb = $0; sub(/\.ipynb:.*/, ".ipynb", nb); sub(/^\.\//, "", nb)
+              type = $0; sub(/: $/, "", type); sub(/.*: /, "", type)
+              pkg = "other"
+              if (match($0, /(site|dist)-packages\/[^\/:]+/)) {
+                pkg = substr($0, RSTART, RLENGTH); sub(/.*\//, "", pkg); sub(/\.py$/, "", pkg)
+              } else if ($0 ~ /ipykernel_/) {
+                pkg = "notebook code"
+              }
+              n[type "\t" pkg "\t" nb]++
+            }
+            END { for (k in n) print k "\t" n[k] }' | sort | awk -F'\t' '
+            $1 != type { if (NR > 1) print ""; print $1 ":"; type = $1; pkg = "" }
+            $2 != pkg { print "  " $2 ":"; pkg = $2 }
+            { print "    " $4 ": " $3 }')
+          note='Each line represents `<number of warnings>: <notebook name>`'
+          echo "$note"
+          echo "$found"
+          count=$(echo "$raw" | cut -d: -f1 | sort -u | wc -l)
+          echo "::warning title=Notebook warnings (${{ matrix.label }})::$count notebooks print warnings, see the job summary for the list."
+          { echo "### Notebook warnings (${{ matrix.label }})"; echo "$note"; echo '```'; echo "$found"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        fi
+
     - name: Copy cuQuantum notebook
       # Without GPU, this notebook can't be ran.
       # Copy the already executed notebook after the tests.
