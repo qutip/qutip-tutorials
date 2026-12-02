@@ -124,11 +124,12 @@ jobs:
               } else if ($0 ~ /ipykernel_/) {
                 pkg = "notebook code"
               }
-              n[type "\t" nb "\t" pkg]++
+              n[type "\t" pkg "\t" nb]++
             }
             END { for (k in n) print k "\t" n[k] }' | sort | awk -F'\t' '
-            $1 != last { if (NR > 1) print ""; print $1 ":"; last = $1 }
-            { print $2 " : " $3 " : " $4 }')
+            $1 != type { if (NR > 1) print ""; print $1 ":"; type = $1; pkg = "" }
+            $2 != pkg { print "  " $2 ":"; pkg = $2 }
+            { print "    " $3 ": " $4 }')
           echo "$found"
           count=$(echo "$raw" | cut -d: -f1 | sort -u | wc -l)
           echo "::warning title=Notebook warnings (${{ matrix.label }})::$count notebooks print warnings, see the job summary for the list."
