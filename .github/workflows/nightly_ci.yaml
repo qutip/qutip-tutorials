@@ -129,7 +129,7 @@ jobs:
             $1 != type { if (NR > 1) print ""; print $1 ":"; type = $1; pkg = "" }
             $2 != pkg { print "  " $2 ":"; pkg = $2 }
             { print "    " $4 ": " $3 }')
-          note="Each line represents: the number of warnings present : notebook"
+          note='Each line represents `<number of warnings>: <notebook name>`'
           echo "$note"
           echo "$found"
           count=$(echo "$raw" | cut -d: -f1 | sort -u | wc -l)
